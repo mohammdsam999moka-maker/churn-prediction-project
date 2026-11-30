@@ -3,101 +3,119 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from imblearn.over_sampling import SMOTE
-from sklearn.base import BaseEstimator, TransformerMixin
-from sklearn.compose import ColumnTransformer
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import StandardScaler
 
-# ----------------------------------------------------------------- settings
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 MODEL_DIR = ROOT / "models"
 
 TARGET = "CHURN"
-RANDOM_STATE = 42
-HIGH_CARD_THRESHOLD = 100  
-REDUNDANT_COLS = ["Var214", "Var220", "Var222"]
 
 
-# ------------------------------------------------------ frequency encoding
-class FrequencyEncoder(BaseEstimator, TransformerMixin):
-    """Replace each category by how often it appears in the data it was fit on.
-    Unseen categories (only in test) get 0. Does not use the target at all."""
+DROP_COLS = ["Var214", "Var220", "Var222"]
 
-    def fit(self, X, y=None):
-        X = pd.DataFrame(X)
-        self.columns_ = list(X.columns)
-        self.freq_ = {c: X[c].value_counts(normalize=True) for c in self.columns_}
-        return self
-
-    def transform(self, X):
-        X = pd.DataFrame(X)
-        out = {c: X[c].map(self.freq_[c]).fillna(0.0).astype(float) for c in self.columns_}
-        return pd.DataFrame(out, index=X.index)
-
-    def get_feature_names_out(self, input_features=None):
-        return [f"{c}_freq" for c in self.columns_]
+HIGH_LIMIT = 100    
+RARE_LIMIT = 0.01   
 
 
-# ------------------------------------------------------------ preprocessing
-def split_columns(df):
-    """Decide which columns are numeric / low-cardinality text / high-cardinality text.
-    Called on the TRAIN set only."""
-    num_cols = df.select_dtypes(include="number").columns.tolist()
-    cat_cols = df.select_dtypes(exclude="number").columns.tolist()
-    high = [c for c in cat_cols if df[c].nunique() > HIGH_CARD_THRESHOLD]
-    low = [c for c in cat_cols if c not in high]
-    return num_cols, low, high
+def learn_from_train(train):
+    """Learn everything we need from the train data."""
+    prep = {}
+
+    prep["num_cols"] = train.select_dtypes(include="number").columns.tolist()
+    text_cols = train.select_dtypes(exclude="number").columns.tolist()
+
+    
+    prep["low_cols"] = []
+    prep["high_cols"] = []
+    for col in text_cols:
+        if train[col].nunique() > HIGH_LIMIT:
+            prep["high_cols"].append(col)
+        else:
+            prep["low_cols"].append(col)
+
+    
+    prep["cats"] = {}
+    for col in prep["low_cols"]:
+        share = train[col].value_counts(normalize=True)
+        common = share[share >= RARE_LIMIT].index.tolist()
+        if len(common) < len(share):
+            common.append("other")
+        prep["cats"][col] = common
+
+    
+    prep["freq"] = {}
+    for col in prep["high_cols"]:
+        prep["freq"][col] = train[col].value_counts(normalize=True).to_dict()
+
+   
+    prep["scale_cols"] = prep["num_cols"] + [c + "_freq" for c in prep["high_cols"]]
+    features = make_features(train, prep)
+    prep["scaler"] = StandardScaler().fit(features[prep["scale_cols"]])
+
+    return prep
 
 
-def build_preprocessor(num_cols, low_cat, high_cat):
-    pre = ColumnTransformer(
-        transformers=[
-            ("num", StandardScaler(), num_cols),
-            ("low", OneHotEncoder(handle_unknown="infrequent_if_exist",
-                                  min_frequency=MIN_FREQUENCY,
-                                  sparse_output=False), low_cat),
-            ("high", Pipeline([("freq", FrequencyEncoder()),
-                               ("scale", StandardScaler())]), high_cat),
-        ],
-        verbose_feature_names_out=False,
-    )
-    pre.set_output(transform="pandas")
-    return pre
+def make_features(df, prep):
+    """Turn the text columns into numbers (no scaling yet)."""
+    new_cols = {}
+
+    
+    for col in prep["high_cols"]:
+        new_cols[col + "_freq"] = df[col].map(prep["freq"][col]).fillna(0)
+
+   
+    for col in prep["low_cols"]:
+        values = df[col].where(df[col].isin(prep["cats"][col]), "other")
+        for cat in prep["cats"][col]:
+            new_cols[col + "_" + str(cat)] = (values == cat).astype(int)
+
+    numbers = df[prep["num_cols"]]
+    return pd.concat([numbers, pd.DataFrame(new_cols, index=df.index)], axis=1)
 
 
-# -------------------------------------------------------------- public API
-def load_clean(train_path=None, test_path=None, save_preprocessor=True):
-    """Return X_train, X_test, y_train, y_test  (encoded + scaled, NOT balanced)."""
-    train_path = Path(train_path or DATA_DIR / "train_cleaned.csv")
-    test_path = Path(test_path or DATA_DIR / "test_cleaned.csv")
+def apply_prep(df, prep):
+    """Use what was learned from train on any data (train, test or new customers)."""
+    features = make_features(df, prep)
+    features[prep["scale_cols"]] = prep["scaler"].transform(features[prep["scale_cols"]])
+    return features
 
-    train = pd.read_csv(train_path).drop(columns=REDUNDANT_COLS, errors="ignore")
-    test = pd.read_csv(test_path).drop(columns=REDUNDANT_COLS, errors="ignore")
 
-    y_train = train.pop(TARGET).reset_index(drop=True)
-    y_test = test.pop(TARGET).reset_index(drop=True)
+def load_clean(train_path=None, test_path=None, save=True):
+    """Returns X_train, X_test, y_train, y_test (not balanced)."""
+    train_path = train_path or DATA_DIR / "train_cleaned.csv"
+    test_path = test_path or DATA_DIR / "test_cleaned.csv"
 
-    num_cols, low_cat, high_cat = split_columns(train)   
-    pre = build_preprocessor(num_cols, low_cat, high_cat)
+    train = pd.read_csv(train_path).drop(columns=DROP_COLS, errors="ignore")
+    test = pd.read_csv(test_path).drop(columns=DROP_COLS, errors="ignore")
 
-    X_train = pre.fit_transform(train).reset_index(drop=True)   
-    X_test = pre.transform(test[train.columns]).reset_index(drop=True)  
+    y_train = train[TARGET]
+    y_test = test[TARGET]
+    train = train.drop(columns=TARGET)
+    test = test.drop(columns=TARGET)
 
-    if save_preprocessor:               
+    prep = learn_from_train(train)          
+    X_train = apply_prep(train, prep)
+    X_test = apply_prep(test, prep)          
+
+    if save:
         MODEL_DIR.mkdir(exist_ok=True)
-        joblib.dump(pre, MODEL_DIR / "preprocessor.joblib")
+        joblib.dump(prep, MODEL_DIR / "preprocessor.joblib")
 
     return X_train, X_test, y_train, y_test
 
 
-def get_smote(sampling_strategy="auto", k_neighbors=5):
-    """SMOTE object for Maram. Apply it to the TRAIN set only, never to test."""
-    return SMOTE(sampling_strategy=sampling_strategy,
-                 k_neighbors=k_neighbors,
-                 random_state=RANDOM_STATE)
+def get_smote():
+    """SMOTE object for Maram. Use it on the train data only."""
+    return SMOTE(random_state=42)
 
 
 def load_preprocessor():
-    """Load the fitted preprocessor saved by load_clean()."""
+    """Load what load_clean() saved (the app uses it for new customers)."""
     return joblib.load(MODEL_DIR / "preprocessor.joblib")
+
+
+def prepare_new_data(df):
+    """Prepare new customer rows (same columns as the cleaned data, without CHURN)."""
+    df = df.drop(columns=DROP_COLS, errors="ignore")
+    return apply_prep(df, load_preprocessor())blib")
