@@ -14,8 +14,8 @@ TARGET = "CHURN"
 
 DROP_COLS = ["Var214", "Var220", "Var222"]
 
-HIGH_LIMIT = 100    
-RARE_LIMIT = 0.01   
+HIGH_LIMIT = 100  
+RARE_LIMIT = 0.01  
 
 
 def learn_from_train(train):
@@ -25,7 +25,7 @@ def learn_from_train(train):
     prep["num_cols"] = train.select_dtypes(include="number").columns.tolist()
     text_cols = train.select_dtypes(exclude="number").columns.tolist()
 
-    
+   
     prep["low_cols"] = []
     prep["high_cols"] = []
     for col in text_cols:
@@ -43,12 +43,12 @@ def learn_from_train(train):
             common.append("other")
         prep["cats"][col] = common
 
-    
+   
     prep["freq"] = {}
     for col in prep["high_cols"]:
         prep["freq"][col] = train[col].value_counts(normalize=True).to_dict()
 
-   
+    
     prep["scale_cols"] = prep["num_cols"] + [c + "_freq" for c in prep["high_cols"]]
     features = make_features(train, prep)
     prep["scaler"] = StandardScaler().fit(features[prep["scale_cols"]])
@@ -60,7 +60,7 @@ def make_features(df, prep):
     """Turn the text columns into numbers (no scaling yet)."""
     new_cols = {}
 
-    
+   
     for col in prep["high_cols"]:
         new_cols[col + "_freq"] = df[col].map(prep["freq"][col]).fillna(0)
 
@@ -96,8 +96,8 @@ def load_clean(train_path=None, test_path=None, save=True):
 
     prep = learn_from_train(train)          
     X_train = apply_prep(train, prep)
-    X_test = apply_prep(test, prep)          
-
+    X_test = apply_prep(test, prep)       
+    
     if save:
         MODEL_DIR.mkdir(exist_ok=True)
         joblib.dump(prep, MODEL_DIR / "preprocessor.joblib")
@@ -118,4 +118,4 @@ def load_preprocessor():
 def prepare_new_data(df):
     """Prepare new customer rows (same columns as the cleaned data, without CHURN)."""
     df = df.drop(columns=DROP_COLS, errors="ignore")
-    return apply_prep(df, load_preprocessor())blib")
+    return apply_prep(df, load_preprocessor())
