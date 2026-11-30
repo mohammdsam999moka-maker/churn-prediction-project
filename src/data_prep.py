@@ -1,16 +1,3 @@
-"""
-src/data_prep.py  --  shared data preparation for the churn project.
-
-Everything here is FIT ON TRAIN ONLY, then applied to test.
-
-Usage (anyone on the team):
-    from src.data_prep import load_clean
-    X_train, X_test, y_train, y_test = load_clean()
-
-Usage (Maram, for balancing):
-    from src.data_prep import get_smote
-    X_res, y_res = get_smote().fit_resample(X_train, y_train)   # train ONLY
-"""
 from pathlib import Path
 
 import joblib
@@ -28,12 +15,7 @@ MODEL_DIR = ROOT / "models"
 
 TARGET = "CHURN"
 RANDOM_STATE = 42
-HIGH_CARD_THRESHOLD = 100   # more than this many distinct values -> frequency encoding
-MIN_FREQUENCY = 0.01        # one-hot categories rarer than 1% are grouped as "infrequent"
-
-# These columns carry EXACTLY the same information as another column
-# (1-to-1 mapping of values, checked on train), so we keep one of each group:
-#   Var200 == Var214      Var198 == Var220 == Var222
+HIGH_CARD_THRESHOLD = 100  
 REDUNDANT_COLS = ["Var214", "Var220", "Var222"]
 
 
@@ -96,13 +78,13 @@ def load_clean(train_path=None, test_path=None, save_preprocessor=True):
     y_train = train.pop(TARGET).reset_index(drop=True)
     y_test = test.pop(TARGET).reset_index(drop=True)
 
-    num_cols, low_cat, high_cat = split_columns(train)   # decided from train only
+    num_cols, low_cat, high_cat = split_columns(train)   
     pre = build_preprocessor(num_cols, low_cat, high_cat)
 
-    X_train = pre.fit_transform(train).reset_index(drop=True)   # fit on train
-    X_test = pre.transform(test[train.columns]).reset_index(drop=True)  # only transform
+    X_train = pre.fit_transform(train).reset_index(drop=True)   
+    X_test = pre.transform(test[train.columns]).reset_index(drop=True)  
 
-    if save_preprocessor:               # the app needs this to process new customers
+    if save_preprocessor:               
         MODEL_DIR.mkdir(exist_ok=True)
         joblib.dump(pre, MODEL_DIR / "preprocessor.joblib")
 
