@@ -112,8 +112,3 @@ def prepare_new_data(df):
     """Prepare new customer rows (same columns as the cleaned data, without CHURN)."""
     df = df.drop(columns=DROP_COLS, errors="ignore")
     return apply_prep(df, load_preprocessor())
-
-def prepare_new_data(df):
-    """Prepare new customer rows (same columns as the cleaned data, without CHURN)."""
-    df = df.drop(columns=DROP_COLS, errors="ignore")
-    return apply_prep(df, load_preprocessor())
