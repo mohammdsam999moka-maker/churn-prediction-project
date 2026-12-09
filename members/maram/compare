@@ -1,3 +1,4 @@
+#SVM is considered the best model as it has the highest F1 and Recall, so it finds the most churners.
 comparison = pd.DataFrame(results).round(4).sort_values("ROC-AUC", ascending=False)
 comparison
 
