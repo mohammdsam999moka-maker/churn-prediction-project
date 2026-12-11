@@ -3,6 +3,7 @@
 Branch: maram
 
 ## My work
+- compare.py: builds the comparison table and the bar chart of the four models.
 - naive_bayes_model.py: Naive Bayes (GaussianNB) tuned with GridSearchCV on var_smoothing, with SMOTE applied inside the cross-validation (StratifiedKFold(5), scoring="f1"). It prints the test metrics, the confusion matrix and plots the confusion matrix and the ROC curve.
 - The final comparison (in the final notebook): a table and a bar chart of the four models on the test set, and the recommendation of the best model.
 
