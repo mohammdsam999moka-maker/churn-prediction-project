@@ -60,7 +60,7 @@ data/         data folder (the files are not stored in git)
 members/      one folder per member with the work and a README
 models/       saved model and preprocessor used by the app
 notebooks/    the final notebook (churn_project_final.ipynb)
-reports/      reports (missing values per column)
+reports/      reports and figures (empty for now)
 src/          shared code (config.py, data_prep.py)
 requirements.txt
 CONTRIBUTING.md
