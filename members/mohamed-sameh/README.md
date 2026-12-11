@@ -6,7 +6,8 @@ Branch: mohamed-sameh
 - src/data_prep.py: prepares the cleaned data for the models. Everything is learned from the train set only, then applied to the test set. It has load_clean() (returns X_train, X_test, y_train, y_test, not balanced), get_smote() (the SMOTE object, not applied) and prepare_new_data() (prepares new customers).
 - data_prep_report.md: a report of the data preparation step.
 - notebooks/churn_project_final.ipynb: the final notebook with the whole project (data processing, the four models, the final comparison and an extra experiment).
-
+- data_processing.ipynb: only the data processing part (understand and split, clean, encode and scale, SMOTE), without the models.
+  
 ## Results
 - Input: train_cleaned.csv (40,000 rows) and test_cleaned.csv (10,000 rows), 78 columns each.
 - Output: X_train (40,000 x 220) and X_test (10,000 x 220), no missing values.
