@@ -1,7 +1,5 @@
 # Customer Churn Prediction (Orange KDD Cup 2009)
 
-Machine Learning course project 
-
 . We build a model that predicts whether a telecom customer will churn (leave) or stay.
 
 **Live app:** https://orange-churn-app-fdpq3a9x3yv7d6qbnmbykp.streamlit.app/ (enter the data of a customer and get the probability that he leaves; if the app is asleep, open it and wait a few seconds)
