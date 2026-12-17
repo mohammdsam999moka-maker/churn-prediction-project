@@ -3,7 +3,7 @@
 Branch: maram
 
 ## My work
-- compare.py: builds the comparison table and the bar chart of the four models.
+compare.py: builds the comparison table and the bar chart of the five models.
 - naive_bayes_model.py: Naive Bayes (GaussianNB) tuned with GridSearchCV on var_smoothing, with SMOTE applied inside the cross-validation (StratifiedKFold(5), scoring="f1"). It prints the test metrics, the confusion matrix and plots the confusion matrix and the ROC curve.
 - The final comparison (in the final notebook): a table and a bar chart of the four models on the test set, and the recommendation of the best model.
 
@@ -29,6 +29,7 @@ Branch: maram
 ## Why these choices
 - Best model: SVM. It has the highest F1 and Recall, so it finds the most churners (427 of 734).
 - XGBoost has the highest ROC-AUC and Precision, but with the default threshold it finds only 16 of the 734 churners, so it is not useful for catching them as it is.
+- Logistic Regression behaves like XGBoost: its ROC-AUC is close to the SVM, but it finds only 5 of the 734 churners.
 - The trade-off of the SVM is a low Precision (many false alarms).
 - Naive Bayes has the lowest ROC-AUC, because it assumes independent columns and this data has many 0/1 columns.
 - SMOTE is inside the cross-validation, so the synthetic rows never reach the validation folds.
